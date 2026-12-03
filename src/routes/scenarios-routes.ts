@@ -33,7 +33,7 @@ import path from "path";
 import fs from "fs";
 import yaml from "yaml";
 import { Router, Request, Response } from "express";
-import { ScenarioParser, Scenario } from "../interfaces/lotusim/scenario";
+import { ScenarioParser, Scenario, SensorConfig } from "../interfaces/lotusim/scenario";
 import { scenariosPath, errorMessage } from "../utils";
 
 // ─── Request / Response Types ────────────────────────────────
@@ -110,6 +110,7 @@ interface CreateScenarioRequest {
         line?: { direction: number; length: number };
         circle?: { radius: number };
       };
+      sensors?: SensorConfig[];
     };
   };
 }
@@ -360,6 +361,7 @@ const createScenarioFromRequest = (body: CreateScenarioRequest): Scenario => {
           }),
         },
       }),
+      ...(agent.sensors && agent.sensors.length > 0 && { sensors: agent.sensors }), 
     };
   }
   const yamlData = {

@@ -20,6 +20,19 @@ import {
 import { RenderInterface } from "./render-interface";
 import { WaypointFollowerInterface } from "./waypoint-interface";
 
+export interface SensorNoiseConfig { mean: number; stddev: number }
+export interface SensorConfig {
+  name: string;
+  type?: string;
+  enabled?: boolean;
+  always_on?: boolean; // false = turn off a sensor that exists in model.sdf
+  update_rate?: number;
+  pose?: number[]; // x y z roll pitch yaw
+  lidar_sensor?: string;
+  noise?: Record<string, SensorNoiseConfig>;
+  params?: Record<string, number | boolean>;
+}
+
 export interface Agent {
   name: string;
   model: string;
@@ -28,6 +41,7 @@ export interface Agent {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors?: SensorConfig[];
 }
 
 // AHOY check waypointfollowerInterface params. Missing range_tolerance and need to rename acc to accel
@@ -150,6 +164,7 @@ export class Scenario {
               }),
             }
           : undefined,
+        ...(agent.sensors?.length && { sensors: agent.sensors })
       };
     });
 
@@ -227,6 +242,7 @@ export class Scenario {
               }),
             }
           : undefined,
+        ...(agent.sensors?.length && { sensors: agent.sensors })
       };
     });
 
@@ -419,6 +435,23 @@ export class ScenarioParser {
 
       const heading: number = raw.heading;
 
+      let sensors: SensorConfig[] | undefined;
+      if (raw.sensors !== undefined) {
+        if (!Array.isArray(raw.sensors)) throw new Error(`Agent '${agentName}': sensors must be a list`);
+        const seen = new Set<string>();
+        raw.sensors.forEach((s: any, i: number) => {
+          if (!s || typeof s.name !== "string" || !s.name)
+            throw new Error(`Agent ${agentName}, sensor[${i}]: missing 'name'`);
+          if (seen.has(s.name))
+            throw new Error(`Agent ${agentName}: duplicate sensor name '${s.name}'`);
+          seen.add(s.name);
+          if (s.pose !== undefined &&
+              (!Array.isArray(s.pose) || s.pose.length !== 6 || s.pose.some((v: unknown) => typeof v !== "number")))
+            throw new Error(`Agent ${agentName}, sensor '${s.name}': pose must be 6 numbers (x y z roll pitch yaw)`);
+        });
+        sensors = raw.sensors as SensorConfig[];   // keys kept as in the YAML
+      }
+
       const agent: Agent = {
         name: agentName,
         model: raw.model,
@@ -427,6 +460,7 @@ export class ScenarioParser {
         ...(physicsInterface && { physicsInterface }),
         ...(renderInterface && { renderInterface }),
         ...(waypointInterface && { waypointInterface }),
+        ...(sensors && { sensors }),
       };
       agentsMap.set(agentName, agent);
     }

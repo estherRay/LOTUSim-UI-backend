@@ -16,6 +16,8 @@ import { modelsPath } from "../utils";
 export interface SensorInfo {
   name: string;
   type: string;
+  gzType?: string;
+  details?: Record<string, string>;
 }
 
 export interface PowerDeviceInfo {
@@ -63,10 +65,22 @@ export async function parseModelSdf(modelName: string): Promise<ModelStaticInfo>
   if (!model) return { sensors: [], powerDevices: [] };
 
   const sensors: SensorInfo[] = [];
+
   for (const link of asArray(model.link)) {
     for (const sensor of asArray(link?.sensor)) {
       const attrs = sensor?.$ ?? {};
-      sensors.push({ name: attrs.name ?? "unknown", type: attrs.type ?? "unknown" });
+      const details: Record<string, string> = {};
+      for (const [key, value] of Object.entries(sensor ?? {})) {
+        if (key === "$") continue;
+        const first = asArray<any>(value as any)[0];
+        if (typeof first === "string" && first.trim()) details[key] = first.trim();
+      }
+      sensors.push({
+        name: attrs.name ?? "unknown",
+        type: attrs.type ?? "unknown",
+        gzType: attrs["gz:type"],
+        details,
+      });
     }
   }
 
