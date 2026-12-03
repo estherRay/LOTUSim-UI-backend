@@ -20,6 +20,17 @@ import {
 import { RenderInterface } from "./render-interface";
 import { WaypointFollowerInterface } from "./waypoint-interface";
 
+export interface SensorNoiseConfig { mean: number; stddev: number }
+export interface SensorConfig {
+  name: string;
+  type: string;
+  alwaysOn?: boolean; // false = turn off a sensor that exists in model.sdf
+  updateRate?: number;
+  pose?: number[]; // x y z roll pitch yaw
+  noise?: Record<string, SensorNoiseConfig>;
+  params?: Record<string, number>;
+}
+
 export interface Agent {
   name: string;
   model: string;
@@ -28,6 +39,7 @@ export interface Agent {
   physicsInterface?: PhysicsInterface;
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
+  sensors?: SensorConfig[];
 }
 
 // AHOY check waypointfollowerInterface params. Missing range_tolerance and need to rename acc to accel
@@ -150,6 +162,7 @@ export class Scenario {
               }),
             }
           : undefined,
+        sensors: agent.sensors?.length ? agent.sensors : undefined,
       };
     });
 
@@ -226,6 +239,17 @@ export class Scenario {
                 circle: agent.waypointInterface.circle,
               }),
             }
+          : undefined,
+        sensors: agent.sensors?.length
+          ? agent.sensors.map((s) => ({
+              name: s.name,
+              type: s.type,
+              ...(s.alwaysOn !== undefined && { always_on: s.alwaysOn }),
+              ...(s.updateRate !== undefined && { update_rate: s.updateRate }),
+              ...(s.pose !== undefined && { pose: s.pose }),
+              ...(s.noise !== undefined && { noise: s.noise }),
+              ...(s.params !== undefined && { params: s.params }),
+            }))
           : undefined,
       };
     });
@@ -410,6 +434,11 @@ export class ScenarioParser {
         );
       }
 
+      let sensors: SensorConfig[] | undefined;
+      if (raw.sensors !== undefined) {
+        // ...the block from my last message
+      }
+
       // Parse pose
       const position = new GeoPoint(
         raw.position.latitude,
@@ -427,6 +456,7 @@ export class ScenarioParser {
         ...(physicsInterface && { physicsInterface }),
         ...(renderInterface && { renderInterface }),
         ...(waypointInterface && { waypointInterface }),
+        ...(sensors && { sensors }),
       };
       agentsMap.set(agentName, agent);
     }
