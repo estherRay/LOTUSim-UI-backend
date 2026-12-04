@@ -436,7 +436,37 @@ export class ScenarioParser {
 
       let sensors: SensorConfig[] | undefined;
       if (raw.sensors !== undefined) {
-        // ...the block from my last message
+        if (!Array.isArray(raw.sensors)) {
+          throw new Error(`Agent ${agentName}: sensors must be an array`);
+        }
+        const seen = new Set<string>();
+        sensors = raw.sensors.map((s: any, i: number) => {
+          if (!s.name || typeof s.name !== "string")
+            throw new Error(`Agent ${agentName}, sensor[${i}]: missing 'name'`);
+          if (!s.type || typeof s.type !== "string")
+            throw new Error(`Agent ${agentName}, sensor '${s.name}': missing 'type'`);
+          if (seen.has(s.name))
+            throw new Error(`Agent ${agentName}: duplicate sensor name '${s.name}'`);
+          seen.add(s.name);
+          if (
+            s.pose !== undefined &&
+            (!Array.isArray(s.pose) ||
+              s.pose.length !== 6 ||
+              s.pose.some((v: unknown) => typeof v !== "number"))
+          )
+            throw new Error(
+              `Agent ${agentName}, sensor '${s.name}': pose must be 6 numbers (x y z roll pitch yaw)`
+            );
+          return {
+            name: s.name,
+            type: s.type,
+            ...(s.always_on !== undefined && { alwaysOn: s.always_on }),
+            ...(s.update_rate !== undefined && { updateRate: s.update_rate }),
+            ...(s.pose !== undefined && { pose: s.pose }),
+            ...(s.noise !== undefined && { noise: s.noise }),
+            ...(s.params !== undefined && { params: s.params }),
+          };
+        });
       }
 
       // Parse pose
