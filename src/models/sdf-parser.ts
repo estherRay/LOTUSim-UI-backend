@@ -23,6 +23,7 @@ export interface SensorInfo {
 export interface PowerDeviceInfo {
   name: string;
   type: string;
+  details: Record<string, string>;
 }
 
 export interface ModelStaticInfo {
@@ -70,6 +71,13 @@ export async function parseModelSdf(modelName: string): Promise<ModelStaticInfo>
     for (const sensor of asArray(link?.sensor)) {
       const attrs = sensor?.$ ?? {};
       const details: Record<string, string> = {};
+      const power = asArray<any>(sensor?.lotusim_power)[0];
+      if (power) {
+        for (const key of ["nominal_w", "priority"]) {
+          const v = asArray<any>(power[key])[0];
+          if (typeof v === "string" && v.trim()) details[`power_${key}`] = v.trim();
+        }
+      }
       for (const [key, value] of Object.entries(sensor ?? {})) {
         if (key === "$") continue;
         const first = asArray<any>(value as any)[0];
@@ -84,10 +92,15 @@ export async function parseModelSdf(modelName: string): Promise<ModelStaticInfo>
     }
   }
 
-  const powerDevices: PowerDeviceInfo[] = asArray(model.lotusim_power).map((p: any) => ({
-    name: p?.name?.[0] ?? "unknown",
-    type: p?.type?.[0] ?? "unknown",
-  }));
+  const powerDevices: PowerDeviceInfo[] = asArray(model.lotusim_power).map((p: any) => {
+    const details: Record<string, string> = {};
+    for (const [key, value] of Object.entries(p ?? {})) {
+      if (key === "$" || key === "name" || key === "type") continue;
+      const first = asArray<any>(value as any)[0];
+      if (typeof first === "string" && first.trim()) details[key] = first.trim();
+    }
+    return { name: p?.name?.[0] ?? "unknown", type: p?.type?.[0] ?? "unknown", details };
+  });
 
   const result = { sensors, powerDevices };
   modelInfoCache.set(modelName, result);

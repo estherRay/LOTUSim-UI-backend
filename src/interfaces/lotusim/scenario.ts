@@ -30,7 +30,13 @@ export interface SensorConfig {
   pose?: number[]; // x y z roll pitch yaw
   lidar_sensor?: string;
   noise?: Record<string, SensorNoiseConfig>;
+  power?: { nominal_w: number; priority: number };
   params?: Record<string, number | boolean>;
+}
+
+export interface PowerProviderConfig {
+  name: string; type?: string; enabled?: boolean;
+  params?: Record<string, number | string>;
 }
 
 export interface Agent {
@@ -42,6 +48,7 @@ export interface Agent {
   renderInterface?: RenderInterface;
   waypointInterface?: WaypointFollowerInterface;
   sensors?: SensorConfig[];
+  powerProviders?: PowerProviderConfig[];
 }
 
 // AHOY check waypointfollowerInterface params. Missing range_tolerance and need to rename acc to accel
@@ -164,7 +171,8 @@ export class Scenario {
               }),
             }
           : undefined,
-        ...(agent.sensors?.length && { sensors: agent.sensors })
+        ...(agent.sensors?.length && { sensors: agent.sensors }),
+        ...(agent.powerProviders?.length && { power_providers: agent.powerProviders }),
       };
     });
 
@@ -242,7 +250,8 @@ export class Scenario {
               }),
             }
           : undefined,
-        ...(agent.sensors?.length && { sensors: agent.sensors })
+        ...(agent.sensors?.length && { sensors: agent.sensors }),
+        ...(agent.powerProviders?.length && { power_providers: agent.powerProviders }),
       };
     });
 
@@ -452,6 +461,20 @@ export class ScenarioParser {
         sensors = raw.sensors as SensorConfig[];   // keys kept as in the YAML
       }
 
+      let powerProviders: PowerProviderConfig[] | undefined;
+      if (raw.power_providers !== undefined) {
+        if (!Array.isArray(raw.power_providers))
+          throw new Error(`Agent ${agentName}: power_providers must be an array`);
+        const seen = new Set<string>();
+        raw.power_providers.forEach((p: any, i: number) => {
+          if (!p || typeof p.name !== "string" || !p.name)
+            throw new Error(`Agent ${agentName}, power_providers[${i}]: missing 'name'`);
+          if (seen.has(p.name)) throw new Error(`Agent ${agentName}: duplicate power provider '${p.name}'`);
+          seen.add(p.name);
+        });
+        powerProviders = raw.power_providers as PowerProviderConfig[];
+      }
+
       const agent: Agent = {
         name: agentName,
         model: raw.model,
@@ -461,6 +484,7 @@ export class ScenarioParser {
         ...(renderInterface && { renderInterface }),
         ...(waypointInterface && { waypointInterface }),
         ...(sensors && { sensors }),
+        ...(powerProviders && { powerProviders }),
       };
       agentsMap.set(agentName, agent);
     }

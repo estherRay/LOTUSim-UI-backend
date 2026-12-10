@@ -251,6 +251,16 @@ router.get('/model/:name/sensors', async (req: Request, res: Response): Promise<
   }
 });
 
+/** GET /model/:name/power: batteries and generators already defined in the model's SDF */
+router.get("/model/:name/power", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const model = await parseModelSdf(req.params.name);
+    res.json({ success: true, count: model.powerDevices.length, providers: model.powerDevices });
+  } catch (err: unknown) {
+    res.status(500).json({ success: false, message: errorMessage(err) });
+  }
+});
+
 /**
  * DELETE /model/:name (or DELETE /model?name=)
  * Deletes a model by name.
