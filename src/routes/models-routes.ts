@@ -236,26 +236,15 @@ router.get("/sensors/catalog", (req: Request, res: Response): void => {
   res.json({ success: true, count: sensorCatalog.length, sensors: sensorCatalog });
 });
 
-/** GET /model/:name/sensors: sensors already defined in the model's SDF */
-router.get('/model/:name/sensors', async (req: Request, res: Response): Promise<void> => {
+/** GET /model/:name/info: sensors and power providers defined in the model's SDF */
+router.get("/model/:name/info", async (req: Request, res: Response): Promise<void> => {
   try {
-    const model = await parseModelSdf(req.params.name);
-    const sensors = model.sensors.map((s) => ({
-      name: s.name,
-      type: s.gzType ?? s.type,
-      details: s.details,
-    }));
-    res.json({ success: true, count: sensors.length, sensors });
-  } catch (err: unknown) {
-    res.status(500).json({ success: false, message: errorMessage(err) });
-  }
-});
-
-/** GET /model/:name/power: batteries and generators already defined in the model's SDF */
-router.get("/model/:name/power", async (req: Request, res: Response): Promise<void> => {
-  try {
-    const model = await parseModelSdf(req.params.name);
-    res.json({ success: true, count: model.powerDevices.length, providers: model.powerDevices });
+    const info = await parseModelSdf(req.params.name);
+    res.json({
+      success: true,
+      sensors: info.sensors.map((s) => ({ name: s.name, type: s.gzType ?? s.type, details: s.details })),
+      powerProviders: info.powerDevices,
+    });
   } catch (err: unknown) {
     res.status(500).json({ success: false, message: errorMessage(err) });
   }
