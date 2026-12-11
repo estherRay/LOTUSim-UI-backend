@@ -31,7 +31,7 @@ export interface ModelStaticInfo {
   powerDevices: PowerDeviceInfo[];
 }
 
-const modelInfoCache = new Map<string, ModelStaticInfo>();
+const modelInfoCache = new Map<string, { mtimeMs: number; result: ModelStaticInfo }>();
 
 const asArray = <T,>(val: T | T[] | undefined): T[] =>
   val === undefined ? [] : Array.isArray(val) ? val : [val];
@@ -50,14 +50,16 @@ function findSdfFile(modelDir: string, modelName: string): string | null {
 }
 
 export async function parseModelSdf(modelName: string): Promise<ModelStaticInfo> {
-  if (modelInfoCache.has(modelName)) return modelInfoCache.get(modelName)!;
-
   const modelDir = path.join(modelsPath, modelName);
   const sdfPath = findSdfFile(modelDir, modelName);
   if (!sdfPath) {
     console.warn(`No .sdf file found for model '${modelName}' in ${modelDir}`);
     return { sensors: [], powerDevices: [] };
   }
+  // reuse the parsed result while the file is unchanged
+  const mtimeMs = fs.statSync(sdfPath).mtimeMs;
+  const cached = modelInfoCache.get(modelName);
+  if (cached && cached.mtimeMs === mtimeMs) return cached.result;
 
   const xml = fs.readFileSync(sdfPath, "utf-8");
   const parsed = await parseStringPromise(xml, { explicitArray: true });
@@ -103,6 +105,6 @@ export async function parseModelSdf(modelName: string): Promise<ModelStaticInfo>
   });
 
   const result = { sensors, powerDevices };
-  modelInfoCache.set(modelName, result);
+  modelInfoCache.set(modelName, {mtimeMs, result});
   return result;
 }
