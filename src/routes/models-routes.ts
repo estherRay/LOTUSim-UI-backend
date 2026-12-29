@@ -50,7 +50,7 @@ import {
 } from "../models/xdyn-yaml";
 import { Vector3 } from "../interfaces/geometry";
 import { Sensor } from "../interfaces/sensor";
-import { sensorCatalog } from "../models/sensor-catalog";
+import { loadDefaults } from "../models/defaults";
 import { parseModelSdf } from "../models/sdf-parser";
 
 const router = Router();
@@ -231,9 +231,13 @@ router.post("/model", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-/** GET /sensors/catalog: sensor types and parameters supported by LOTUSim */
-router.get("/sensors/catalog", (req: Request, res: Response): void => {
-  res.json({ success: true, count: sensorCatalog.length, sensors: sensorCatalog });
+/** GET /defaults: sensor and power types with their defaults (lotusim_defaults.yaml) */
+router.get("/defaults", (req: Request, res: Response): void => {
+  try {
+    res.json({ success: true, ...loadDefaults() });
+  } catch (err: unknown) {
+    res.status(500).json({ success: false, message: errorMessage(err) });
+  }
 });
 
 /** GET /model/:name/info: sensors and power providers defined in the model's SDF */
